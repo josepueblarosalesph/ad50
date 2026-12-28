@@ -21,11 +21,27 @@ new #[Title('Mi cuenta · AD+50')] #[Layout('components.layouts.app')] class ext
 
     public bool $visible = false;
 
+    public bool $acepta_comunidad = false;
+
     public function mount(): void
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
         $this->visible = (bool) Auth::user()->postulante?->visible;
+        $this->acepta_comunidad = (bool) Auth::user()->acepta_comunidad;
+    }
+
+    /**
+     * Sumarse a la comunidad AD+50 o retirarse de ella. Retirar el consentimiento tiene
+     * que ser tan fácil como darlo (Ley 21.719): un interruptor, sin confirmaciones.
+     * La fecha registra cuándo se otorgó el consentimiento vigente; al retirarlo se borra.
+     */
+    public function updatedAceptaComunidad(bool $value): void
+    {
+        Auth::user()->update([
+            'acepta_comunidad' => $value,
+            'acepta_comunidad_at' => $value ? now() : null,
+        ]);
     }
 
     /** Actualiza el nombre y el correo de la cuenta. */
@@ -175,6 +191,20 @@ new #[Title('Mi cuenta · AD+50')] #[Layout('components.layouts.app')] class ext
                     </div>
                 </div>
             @endif
+
+            {{-- Consentimiento de comunidad: correos informativos, eventos y webinars --}}
+            <div class="ad-card">
+                <div class="ad-card-head bg-orange-50/60 dark:bg-orange-50"><div><h2 class="text-[16px] font-extrabold text-orange-700 dark:text-orange-500">Comunidad AD+50</h2><p class="mt-1 text-[13px] text-gray-500">Correos informativos e invitaciones a eventos y webinars.</p></div></div>
+                <div class="p-6">
+                    <div class="ad-toggle-row">
+                        <div>
+                            <b class="block text-[13.5px]">{{ $acepta_comunidad ? 'Formas parte de la comunidad' : 'No recibes correos de la comunidad' }}</b>
+                            <span class="text-[13px] text-gray-500">{{ $acepta_comunidad ? 'Te enviaremos novedades e invitaciones. Puedes darte de baja cuando quieras.' : 'Actívalo para recibir novedades e invitaciones a eventos y webinars.' }}</span>
+                        </div>
+                        <flux:switch wire:model.live="acepta_comunidad" />
+                    </div>
+                </div>
+            </div>
 
             {{-- @chisel-email-verification --}}
             @if ($this->showDeleteUser)

@@ -23,6 +23,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $email
  * @property string $role
  * @property bool $acepta_ley_21719
+ * @property bool $acepta_comunidad
+ * @property Carbon|null $acepta_comunidad_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -32,7 +34,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'nombres', 'apellidos', 'email', 'password', 'role', 'empresa_id', 'acepta_ley_21719'])]
+#[Fillable(['name', 'nombres', 'apellidos', 'email', 'password', 'role', 'empresa_id', 'acepta_ley_21719', 'acepta_comunidad', 'acepta_comunidad_at'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -63,6 +65,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'acepta_ley_21719' => 'boolean',
+            'acepta_comunidad' => 'boolean',
+            'acepta_comunidad_at' => 'datetime',
         ];
     }
 

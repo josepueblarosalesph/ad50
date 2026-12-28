@@ -30,6 +30,8 @@ test('a postulante can create an account', function () {
 
     expect($user->role)->toBe('postulante')
         ->and($user->acepta_ley_21719)->toBeTrue()
+        ->and($user->acepta_comunidad)->toBeFalse()
+        ->and($user->acepta_comunidad_at)->toBeNull()
         ->and($user->hasVerifiedEmail())->toBeFalse();
 
     $this->assertAuthenticatedAs($user);
@@ -39,6 +41,27 @@ test('a postulante can create an account', function () {
         'onboarding_completado' => false,
     ]);
     Notification::assertSentTo($user, VerifyEmail::class);
+});
+
+test('joining the AD+50 community is optional, unchecked by default and recorded with its date', function () {
+    Notification::fake();
+
+    Livewire::test(Register::class)
+        ->assertSet('acepta_comunidad', false)
+        ->set('role', 'postulante')
+        ->set('nombre', 'Jorge')
+        ->set('apellidos', 'Rojas')
+        ->set('email', 'jorge@example.com')
+        ->set('password', 'password')
+        ->set('acepta', true)
+        ->set('acepta_comunidad', true)
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    $user = User::query()->where('email', 'jorge@example.com')->firstOrFail();
+
+    expect($user->acepta_comunidad)->toBeTrue()
+        ->and($user->acepta_comunidad_at)->not->toBeNull();
 });
 
 test('an empresa can create an account', function () {

@@ -114,12 +114,20 @@
             <flux:input wire:model="password" type="password" label="Contraseña *" placeholder="••••••••••" viewable />
         </div>
 
-        <label class="mt-5 mb-5 flex cursor-pointer items-start gap-3 rounded-[10px] border border-orange-200 bg-orange-50 p-4">
+        <label class="mt-5 mb-3 flex cursor-pointer items-start gap-3 rounded-[10px] border border-orange-200 bg-orange-50 p-4">
             <flux:switch wire:model.live="acepta" class="mt-0.5" />
             <p class="text-[13px] leading-[1.55] text-gray-700">
                 Autorizo el tratamiento de mis datos personales por AD Consulting con la finalidad de
                 participar en procesos de selección, conforme a la
                 <b class="text-ink">Ley N° 21.719</b>. Puedo actualizar, pausar o eliminar mi información cuando quiera.
+            </p>
+        </label>
+
+        <label class="mb-5 flex cursor-pointer items-start gap-3 rounded-[10px] border border-gray-200 bg-white p-4">
+            <flux:checkbox wire:model="acepta_comunidad" class="mt-0.5" />
+            <p class="text-[13px] leading-[1.55] text-gray-700">
+                Acepto formar parte de la <b class="text-ink">comunidad AD+50</b> y recibir correos informativos
+                e invitaciones a eventos y webinars. <span class="text-gray-500">(Opcional)</span>
             </p>
         </label>
 

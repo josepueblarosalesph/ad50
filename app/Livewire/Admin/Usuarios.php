@@ -19,6 +19,7 @@ use Barryvdh\DomPDF\PDF as DocumentoPdf;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -95,6 +96,13 @@ class Usuarios extends Component
      */
     #[Url(history: true)]
     public string $region = 'todos';
+
+    /**
+     * Consentimiento para la comunidad AD+50 (correos informativos, eventos y webinars):
+     * todos | si | no. Ver users.acepta_comunidad.
+     */
+    #[Url(history: true)]
+    public string $comunidad = 'todos';
 
     /** Usuario cuyo formulario de rol está abierto. */
     public ?int $editandoId = null;
@@ -201,12 +209,16 @@ class Usuarios extends Component
             $this->region = 'todos';
         }
 
+        if (! in_array($this->comunidad, ['todos', 'si', 'no'], true)) {
+            $this->comunidad = 'todos';
+        }
+
         $this->hidratarOrden();
     }
 
     public function updated(string $campo): void
     {
-        if (in_array($campo, ['buscar', 'rol', 'verificacion', 'region'], true)) {
+        if (in_array($campo, ['buscar', 'rol', 'verificacion', 'region', 'comunidad'], true)) {
             $this->resetPage();
         }
     }
@@ -217,6 +229,7 @@ class Usuarios extends Component
         $this->rol = 'todos';
         $this->verificacion = 'todos';
         $this->region = 'todos';
+        $this->comunidad = 'todos';
         $this->resetPage();
     }
 
@@ -960,11 +973,75 @@ class Usuarios extends Component
         );
     }
 
-    #[Title('Usuarios · Administración AD+50')]
-    #[Layout('components.layouts.app')]
-    public function render(): View
+    /**
+     * Planilla CSV con las cuentas que muestra la pantalla, con los filtros aplicados y
+     * sin paginar. A diferencia del informe PDF, sí respeta los filtros: sirve para sacar,
+     * por ejemplo, la lista de quienes aceptaron recibir correos de la comunidad.
+     *
+     * Va con `;` y BOM UTF-8 para que Excel en español la abra con las columnas separadas
+     * y los acentos bien. Como el PDF, se arma al vuelo y no deja copia en el servidor.
+     */
+    public function exportarCsv(): StreamedResponse
     {
-        $query = User::query()
+        abort_unless(auth()->user()->esSuperadmin(), 403);
+
+        $consulta = $this->consultaFiltrada()->reorder()->orderBy('users.id');
+
+        return response()->streamDownload(function () use ($consulta): void {
+            $salida = fopen('php://output', 'w');
+
+            if ($salida === false) {
+                return;
+            }
+
+            fwrite($salida, "\xEF\xBB\xBF");
+
+            fputcsv($salida, [
+                'Nombre', 'Apellidos', 'Correo', 'Tipo de usuario', 'Ficha asociada', 'Región',
+                'Correo verificado', 'Acepta comunidad AD+50', 'Fecha aceptación comunidad', 'Registro',
+            ], ';');
+
+            $consulta->chunk(500, function (Collection $usuarios) use ($salida): void {
+                /** @var User $usuario */
+                foreach ($usuarios as $usuario) {
+                    $empresa = $usuario->empresa ?? $usuario->empresaMembresia;
+
+                    fputcsv($salida, array_map(self::celdaSegura(...), [
+                        $usuario->nombres ?? $usuario->name,
+                        $usuario->apellidos ?? '',
+                        $usuario->email,
+                        $usuario->rolLabel(),
+                        $usuario->postulante ? 'Postulante' : ($empresa->razon_social ?? ''),
+                        $usuario->postulante->ciudad ?? '',
+                        $usuario->email_verified_at !== null ? 'Sí' : 'No',
+                        $usuario->acepta_comunidad ? 'Sí' : 'No',
+                        $usuario->acepta_comunidad_at?->format('Y-m-d H:i') ?? '',
+                        $usuario->created_at?->format('Y-m-d') ?? '',
+                    ]), ';');
+                }
+            });
+
+            fclose($salida);
+        }, 'ad50-usuarios-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Neutraliza la inyección de fórmulas: un nombre que empiece con =, +, - o @ lo
+     * ejecutaría Excel al abrir la planilla. Se antepone un apóstrofo.
+     */
+    private static function celdaSegura(string $valor): string
+    {
+        return $valor !== '' && in_array($valor[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$valor : $valor;
+    }
+
+    /**
+     * Cuentas que cumplen los filtros de la pantalla, con lo que muestran la tabla y el CSV.
+     *
+     * @return Builder<User>
+     */
+    private function consultaFiltrada(): Builder
+    {
+        return User::query()
             ->when($this->buscar !== '', fn (Builder $q) => $q->where(
                 fn (Builder $u) => $u->whereLike('name', '%'.$this->buscar.'%')->orWhereLike('email', '%'.$this->buscar.'%'),
             ))
@@ -976,12 +1053,19 @@ class Usuarios extends Component
                 'postulante',
                 fn (Builder $p) => $p->where('ciudad', $this->region),
             ))
+            ->when($this->comunidad !== 'todos', fn (Builder $q) => $q->where('acepta_comunidad', $this->comunidad === 'si'))
             // La tabla muestra la ficha asociada y la región de cada cuenta.
             ->with(['postulante:id,user_id,ciudad', 'empresa:id,user_id,razon_social', 'empresaMembresia:id,razon_social'])
             ->tap(fn (Builder $q) => $this->aplicarOrden($q));
+    }
 
+    #[Title('Usuarios · Administración AD+50')]
+    #[Layout('components.layouts.app')]
+    public function render(): View
+    {
         return view('livewire.admin.usuarios', [
-            'usuarios' => $query->paginate(20),
+            'usuarios' => $this->consultaFiltrada()->paginate(20),
+            'totalComunidad' => User::query()->where('acepta_comunidad', true)->count(),
             'totalUsuarios' => User::query()->count(),
             'totalSinVerificar' => User::query()->whereNull('email_verified_at')->count(),
             // Conteo por rol para las pastillas de filtro, en una sola consulta.
@@ -995,7 +1079,7 @@ class Usuarios extends Component
                 ->selectRaw('ciudad, count(*) as total')
                 ->groupBy('ciudad')
                 ->pluck('total', 'ciudad'),
-            'hayFiltros' => $this->buscar !== '' || $this->rol !== 'todos' || $this->verificacion !== 'todos' || $this->region !== 'todos',
+            'hayFiltros' => $this->buscar !== '' || $this->rol !== 'todos' || $this->verificacion !== 'todos' || $this->region !== 'todos' || $this->comunidad !== 'todos',
             // Para el alta manual: a qué empresa ya registrada se puede sumar la cuenta nueva.
             // Va con el RUT y el correo del dueño porque la razón social sola no basta para
             // distinguirlas: puede haber dos empresas registradas con el mismo nombre.

@@ -44,6 +44,13 @@ class Register extends Component
     public bool $acepta = true;
 
     /**
+     * Opcional y desmarcado: sumarse a la comunidad AD+50 (correos informativos,
+     * eventos y webinars). Un consentimiento de marketing tiene que ser libre y
+     * explícito, así que no condiciona el registro.
+     */
+    public bool $acepta_comunidad = false;
+
+    /**
      * Empresa que ya tiene cuenta con el dominio del correo escrito. Mientras esté fijada,
      * el formulario ofrece enviarle la solicitud de acceso a su administrador en vez de
      * dejar a la persona en un callejón sin salida (ver Rules\EmpresaYaRegistrada).
@@ -96,6 +103,8 @@ class Register extends Component
             'password' => Hash::make($this->password),
             'role' => $this->role,
             'acepta_ley_21719' => true,
+            'acepta_comunidad' => $this->acepta_comunidad,
+            'acepta_comunidad_at' => $this->acepta_comunidad ? now() : null,
         ]);
 
         if ($this->role === 'postulante') {
@@ -243,6 +252,7 @@ class Register extends Component
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'acepta' => ['accepted'],
+            'acepta_comunidad' => ['boolean'],
         ];
 
         if ($this->role === 'empresa') {

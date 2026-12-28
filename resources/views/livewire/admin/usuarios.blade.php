@@ -40,6 +40,14 @@
                 </flux:menu>
             </flux:dropdown>
 
+            {{-- A diferencia del informe, el CSV sí sale con los filtros aplicados. --}}
+            <button type="button" wire:click="exportarCsv" class="ad-btn-ghost ad-btn-sm"
+                    wire:loading.attr="disabled" wire:target="exportarCsv">
+                <flux:icon.table-cells class="size-4" />
+                <span wire:loading.remove wire:target="exportarCsv">Exportar lo filtrado (Excel)</span>
+                <span wire:loading wire:target="exportarCsv">Exportando…</span>
+            </button>
+
             <button type="button" wire:click="abrirCrearUsuario" class="ad-btn-primary ad-btn-sm">
                 <flux:icon.user-plus class="size-4" />
                 Crear usuario
@@ -53,8 +61,8 @@
         </div>
     @endif
 
-    <section class="ad-card mb-5 p-4 md:p-5">
-        <div class="grid gap-4 md:grid-cols-4">
+    <section class="ad-card mb-5 p-4">
+        <div class="grid gap-3 sm:grid-cols-5 [&>*]:min-w-0">
             <flux:input wire:model.live.debounce.300ms="buscar" label="Buscar" placeholder="Nombre o correo" icon="magnifying-glass" />
 
             <x-campo-select id="filtro-rol" label="Tipo de usuario" wire:model.live="rol">
@@ -78,10 +86,16 @@
                     <option value="{{ $nombreRegion }}">{{ $nombreRegion }} ({{ $conteoPorRegion[$nombreRegion] ?? 0 }})</option>
                 @endforeach
             </x-campo-select>
+
+            <x-campo-select id="filtro-comunidad" label="Comunidad AD+50" wire:model.live="comunidad">
+                <option value="todos">Todos</option>
+                <option value="si">Aceptan correos ({{ $totalComunidad }})</option>
+                <option value="no">No aceptan</option>
+            </x-campo-select>
         </div>
 
         @if ($hayFiltros)
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                 <p class="text-[13px] text-gray-500">Mostrando <b class="text-ink">{{ $usuarios->total() }}</b> de {{ $totalUsuarios }} cuentas.</p>
                 <button type="button" wire:click="limpiarFiltros" class="ad-btn-ghost ad-btn-sm">Limpiar filtros</button>
             </div>
@@ -102,6 +116,7 @@
                         <th class="p-4">Ficha asociada</th>
                         <th class="p-4">Región</th>
                         <th class="p-4">Correo</th>
+                        <th class="p-4">Comunidad</th>
                         <x-th-ordenable campo="created_at" :orden="$orden" :direccion="$direccion">Registro</x-th-ordenable>
                         <th class="p-4 text-right">Acciones</th>
                     </tr>
@@ -144,6 +159,13 @@
                             </td>
                             <td class="p-4">
                                 <span @class(['ad-chip ad-chip-sm', 'ad-chip-green' => $usuario->email_verified_at !== null])>{{ $usuario->email_verified_at !== null ? 'Verificado' : 'Sin verificar' }}</span>
+                            </td>
+                            <td class="p-4">
+                                @if ($usuario->acepta_comunidad)
+                                    <span class="ad-chip ad-chip-sm ad-chip-green" title="Aceptó el {{ $usuario->acepta_comunidad_at?->translatedFormat('d M Y') }}">Acepta</span>
+                                @else
+                                    <span class="text-gray-400">—</span>
+                                @endif
                             </td>
                             <td class="p-4 text-gray-600">{{ $usuario->created_at?->translatedFormat('d M Y') ?? '—' }}</td>
                             <td class="p-4">
@@ -194,7 +216,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="p-10 text-center">
+                            <td colspan="8" class="p-10 text-center">
                                 <flux:icon.users class="mx-auto size-8 text-gray-400" />
                                 <h2 class="mt-3 font-bold">{{ $hayFiltros ? 'Ninguna cuenta cumple estos filtros' : 'Todavía no hay usuarios' }}</h2>
                                 @if ($hayFiltros)

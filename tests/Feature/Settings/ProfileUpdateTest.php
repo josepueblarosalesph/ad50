@@ -169,3 +169,21 @@ test('Mi cuenta y Configuración son pantallas separadas', function () {
         ->assertSee('href="'.route('security.edit').'"', false)
         ->assertDontSee('>Perfil<', false);
 });
+
+test('a user can join the AD+50 community and leave it from their account', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $pagina = Livewire::test('pages::settings.profile')
+        ->assertSet('acepta_comunidad', false)
+        ->set('acepta_comunidad', true);
+
+    expect($user->fresh()->acepta_comunidad)->toBeTrue()
+        ->and($user->fresh()->acepta_comunidad_at)->not->toBeNull();
+
+    $pagina->set('acepta_comunidad', false);
+
+    expect($user->fresh()->acepta_comunidad)->toBeFalse()
+        ->and($user->fresh()->acepta_comunidad_at)->toBeNull();
+});
